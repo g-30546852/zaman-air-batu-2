@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🧊 UJI MINDA AI - ZAMAN AIR BATU</title>
+  
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --primary-blue: #00f0ff;
+      --deep-ice: #0a192f;
+      --aurora-green: #39ff14;
+      --glass-bg: rgba(10, 30, 60, 0.65);
+      --glass-border: rgba(0, 240, 255, 0.3);
+      --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      font-family: var(--font-family);
+      background: linear-gradient(135deg, #020813 0%, #0c2540 50%, #051429 100%);
+      color: #ffffff;
+      min-height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Background Effects */
+    #bg-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Main Grid Layout */
+    .app-container {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+      padding: 20px;
+      height: 100vh;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    /* Left Sidebar: Camera & AI Status */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      height: 100%;
+    }
+
+    .glass-card {
+      background: var(--glass-bg);
+      border: 2px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 8px 32px 0 rgba(0, 240, 255, 0.15);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .camera-container {
+      position: relative;
+      width: 100%;
+      padding-top: 75%; /* 4:3 Aspect Ratio */
+      border-radius: 15px;
+      overflow: hidden;
+      border: 2px solid rgba(255,255,255,0.2);
+      background: #000;
+    }
+
+    #webcam {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1); /* Mirror view */
+      opacity: 0; /* Hidden but processing */
+    }
+
+    #output-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      transform: scaleX(-1);
+      object-fit: cover;
+    }
+
+    .ai-metrics {
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      padding: 5px 0;
+    }
+
+    .current-gesture-box {
+      background: rgba(0, 240, 255, 0.15);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      margin-top: 10px;
+      border: 1px dashed var(--primary-blue);
+    }
+
+    .gesture-emoji {
+      font-size: 2.5rem;
+      display: block;
+      margin-bottom: 5px;
+      animation: pulse 1.5s infinite ease-in-out;
+    }
+
+    /* Right Main Display Area */
+    .main-panel {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      position: relative;
+    }
+
+    .header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+
+    .title-area h1 {
+      font-size: 1.8rem;
+      color: #fff;
+      text-shadow: 0 0 10px var(--primary-blue), 0 0 20px var(--primary-blue);
+      letter-spacing: 1px;
+    }
+
+    .title-area p {
+      font-size: 0.9rem;
+      color: #a0c4ff;
+    }
+
+    /* Sound Control Button */
+    .btn-mute {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255,255,255,0.3);
+      color: white;
+      padding: 8px 15px;
+      border-radius: 30px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: all 0.3s;
+    }
+    .btn-mute:hover {
+      background: var(--primary-blue);
+      color: var(--deep-ice);
+    }
+
+    /* Screens Control */
+    .screen {
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      flex-grow: 1;
+      text-align: center;
+      padding: 30px;
+    }
+
+    .screen.active {
+      display: flex;
+      animation: fadeIn 0.5s ease-out forwards;
+    }
+
+    /* Screen: Home & Instructions */
+    .mascot-container {
+      display: flex;
+      gap: 30px;
+      margin: 20px 0;
+    }
+    .mascot-canvas {
+      width: 130px;
+      height: 130px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 50%;
+    }
+
+    .instruction-list {
+      text-align: left;
+      max-width: 550px;
+      margin: 20px auto;
+      background: rgba(0,0,0,0.2);
+      padding: 20px;
+      border-radius: 15px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .instruction-list li {
+      margin-bottom: 10px;
+      list-style-type: none;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      font-size: 1.05rem;
+    }
+
+    /* Gesture Guide UI Component */
+    .gesture-guide-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 15px;
+      width: 100%;
+    }
+    .gesture-pill {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.1);
+      padding: 8px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+    }
+
+    /* Screen: Quiz Interface */
+    .quiz-layout {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .top-status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      margin-bottom: 15px;
+    }
+
+    .progress-wrapper {
+      flex-grow: 1;
+      margin: 0 20px;
+      background: rgba(255,255,255,0.1);
+      height: 14px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary-blue), #0077ff);
+      box-shadow: 0 0 10px var(--primary-blue);
+      transition: width 0.4s ease;
+    }
+
+    .stats-indicator {
+      font-weight: bold;
+      font-size: 1.1rem;
+      background: rgba(255,255,255,0.1);
+      padding: 6px 15px;
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+
+    .question-box {
+      font-size: 1.6rem;
+      font-weight: bold;
+      padding: 25px;
+      margin-bottom: 20px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 15px;
+      border-left: 5px solid var(--primary-blue);
+      text-align: left;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 15px;
+      width: 100%;
+      margin-bottom: 20px;
+    }
+
+    .option-card {
+      background: rgba(255,255,255,0.06);
+      border: 2px solid rgba(255,255,255,0.1);
+      border-radius: 15px;
+      padding: 20px;
+      font-size: 1.2rem;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      position: relative;
+      transition: all 0.3s ease;
+    }
+
+    .option-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(0, 240, 255, 0.2);
+      border: 1px solid var(--primary-blue);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-weight: bold;
+      color: var(--primary-blue);
+    }
+
+    /* Interactive / Dynamic States */
+    .option-card.selected-intent {
+      border-color: yellow;
+      background: rgba(255, 255, 0, 0.1);
+      box-shadow: 0 0 15px rgba(255, 255, 0, 0.3);
+    }
+
+    .option-card.correct-ans {
+      border-color: var(--aurora-green) !important;
+      background: rgba(57, 255, 20, 0.2) !important;
+      box-shadow: 0 0 20px rgba(57, 255, 20, 0.4) !important;
+      animation: explode 0.5s ease;
+    }
+
+    .option-card.wrong-ans {
+      border-color: #ff3333 !important;
+      background: rgba(255, 51, 51, 0.2) !important;
+    }
+
+    .shake-animation {
+      animation: shake 0.4s ease-in-out;
+    }
+
+    /* Timer Countdown Ring Overlay */
+    .timer-ring-container {
+      position: relative;
+      width: 70px;
+      height: 70px;
+    }
+
+    .timer-svg {
+      transform: rotate(-90deg);
+      width: 70px;
+      height: 70px;
+    }
+
+    .timer-svg circle {
+      fill: none;
+      stroke-width: 6;
+    }
+
+    .timer-track { stroke: rgba(255,255,255,0.1); }
+    .timer-remaining {
+      stroke: var(--primary-blue);
+      stroke-dasharray: 201; /* 2 * pi * 32 */
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset 1s linear;
+    }
+
+    .timer-text {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 1.2rem;
+      font-weight: bold;
+    }
+
+    /* Selection Lock Countdown Overlay Circle on Web Cam */
+    .lock-countdown-overlay {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      width: 50px;
+      height: 50px;
+      background: rgba(0,0,0,0.6);
+      border-radius: 50%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-weight: bold;
+      border: 2px solid #fff;
+      display: none;
+      z-index: 5;
+    }
+
+    /* Screen: Feedback overlay text banner */
+    .feedback-banner {
+      font-size: 2.5rem;
+      font-weight: bold;
+      margin: 15px 0;
+      min-height: 4rem;
+      text-shadow: 0 4px 10px rgba(0,0,0,0.5);
+    }
+
+    /* Screen: Leaderboard */
+    .leaderboard-table {
+      width: 100%;
+      max-width: 600px;
+      border-collapse: collapse;
+      margin: 20px 0;
+      background: rgba(255,255,255,0.03);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .leaderboard-table th, .leaderboard-table td {
+      padding: 12px 20px;
+      text-align: left;
+    }
+
+    .leaderboard-table th {
+      background: rgba(0, 240, 255, 0.15);
+      color: var(--primary-blue);
+      font-weight: bold;
+    }
+
+    .leaderboard-table tr:nth-child(even) {
+      background: rgba(255,255,255,0.03);
+    }
+
+    /* Virtual Keyboard Style */
+    .keyboard-container {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 6px;
+      max-width: 550px;
+      margin: 15px 0;
+    }
+    .key-btn {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #fff;
+      padding: 10px;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .key-btn.active-key {
+      background: var(--primary-blue);
+      color: var(--deep-ice);
+    }
+
+    /* Prompt Box Text For Inputs */
+    .name-input-display {
+      font-size: 1.4rem;
+      background: rgba(0,0,0,0.3);
+      padding: 10px 30px;
+      border-radius: 10px;
+      border: 1px solid var(--primary-blue);
+      min-width: 250px;
+      margin-bottom: 10px;
+      letter-spacing: 2px;
+    }
+
+    /* Combo / Perfect Score Badge Animations */
+    .combo-badge {
+      background: linear-gradient(45deg, #ff007c, #ff9900);
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      color: white;
+      font-weight: bold;
+      display: none;
+      box-shadow: 0 0 10px #ff007c;
+      animation: pulse 1s infinite alternate;
+    }
+
+    /* Animations Definisi */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+    @keyframes explode {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+      100% { transform: scale(1); }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+
+    /* Combo Badge Floating Text Group */
+    .perfect-banner {
+      font-size: 3rem;
+      color: #ffd700;
+      text-shadow: 0 0 20px #ffd700;
+      font-weight: bold;
+      animation: pulse 0.8s infinite alternate;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="bg-canvas"></canvas>
+
+  <div class="app-container">
+    
+    <div class="sidebar">
+      <div class="glass-card" style="flex-grow: 0;">
+        <h3 style="color: var(--primary-blue); font-size: 1rem; margin-bottom: 10px; display:flex; align-items:center; gap:8px;">
+          <span>🎥</span> KAMERA & PENJEJAKAN AI
+        </h3>
+        
+        <div class="camera-container">
+          <video id="webcam" autoplay playsinline></video>
+          <canvas id="output-canvas"></canvas>
+          <div id="lock-overlay" class="lock-countdown-overlay">3</div>
+        </div>
+
+        <div class="current-gesture-box">
+          <span style="font-size: 0.85rem; color:#a0c4ff; display:block;">Isyarat Tangan Dikesan:</span>
+          <span id="detected-emoji" class="gesture-emoji">👋</span>
+          <span id="detected-text" style="font-weight: bold; font-size:1.1rem; color:#fff;">Sedia...</span>
+        </div>
+      </div>
+
+      <div class="glass-card" style="flex-grow: 1;">
+        <h3 style="color: var(--primary-blue); font-size: 0.95rem; margin-bottom: 8px;">📊 METRIK PERANTI AI</h3>
+        <div class="ai-metrics">
+          <div class="metric-row"><span>Kadar Bingkai (FPS):</span><span id="fps-val" style="color:var(--aurora-green)">0</span></div>
+          <div class="metric-row"><span>Keyakinan Ring (Conf):</span><span id="conf-val" style="color:var(--primary-blue)">0%</span></div>
+          <div class="metric-row"><span>Status Tangan:</span><span id="hand-status">Mencari...</span></div>
+        </div>
+
+        <div style="margin-top: 15px;">
+          <h4 style="font-size:0.85rem; color:#a0c4ff; margin-bottom: 5px;">Panduan Isyarat Utama:</h4>
+          <div class="gesture-guide-grid">
+            <div class="gesture-pill">✊ Mula</div>
+            <div class="gesture-pill">☝️ Pilihan A</div>
+            <div class="gesture-pill">✌️ Pilihan B</div>
+            <div class="gesture-pill">🤟 Pilihan C</div>
+            <div class="gesture-pill">🖐️ Pilihan D</div>
+            <div class="gesture-pill">👍 Seterusnya</div>
+            <div class="gesture-pill">👋 Restart</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="main-panel">
+      
+      <div class="header-bar glass-card" style="padding: 12px 25px; border-radius: 15px; width:100%;">
+        <div class="title-area">
+          <h1>🧊 UJI MINDA AI - ZAMAN AIR BATU</h1>
+          <p>Gunakan Isyarat Tangan untuk Menjawab Soalan (Kurikulum Tahun 4 Sejarah)</p>
+        </div>
+        <button id="mute-btn" class="btn-mute" onclick="toggleMute()">🔊 Buka Bunyi</button>
+      </div>
+
+      <div id="screen-home" class="screen glass-card active">
+        <h2 style="font-size: 2.2rem; color: var(--primary-blue); margin-bottom: 10px;">Selamat Datang, Pengembara Epok!</h2>
+        <p style="font-size: 1.1rem; max-width:600px; color: #d0e5ff;">
+          Sedia mencabar minda anda tentang sejarah bumi purba? Cabaran interaktif ini dikawal sepenuhnya melalui kecerdasan buatan pengesanan tangan anda.
+        </p>
+
+        <div class="mascot-container">
+          <div>
+            <canvas id="mammoth-mascot" class="mascot-canvas"></canvas>
+            <p style="font-size:0.85rem; margin-top:5px; font-weight:bold; color:#ffcc66;">Milo si Mamot</p>
+          </div>
+          <div>
+            <canvas id="smilodon-mascot" class="mascot-canvas"></canvas>
+            <p style="font-size:0.85rem; margin-top:5px; font-weight:bold; color:#ff6666;">Saber si Smilodon</p>
+          </div>
+        </div>
+
+        <div class="instruction-list">
+          <h3 style="color:var(--primary-blue); margin-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.2); padding-bottom:5px;">Cara Bermula & Mengawal:</h3>
+          <li><span>✊</span> <strong>Genggam tangan (Fist)</strong> selama 1 saat untuk MEMULAKAN permainan.</li>
+          <li><span>☝️ ✌️ 🤟 🖐️</span> <strong>Angkat jari 1 hingga 4</strong> untuk memilih jawapan A, B, C, atau D.</li>
+          <li><span>👍</span> <strong>Tunjukkan isyarat bagus</strong> untuk meneruskan ke soalan berikutnya.</li>
+          <li><span>⚠️</span> Kekalkan kedudukan isyarat tangan anda sehingga bulatan countdown penuh terkunci!</li>
+        </div>
+
+        <div style="background: rgba(255,255,255,0.08); padding: 15px 30px; border-radius: 30px; border:1px solid var(--primary-blue); margin-top:10px;">
+          <span style="font-size: 1.2rem; animation: pulse 1s infinite alternate; display:inline-block; font-weight:bold; color: #fff;">
+            Genggam tangan anda ✊ sekarang untuk masuk ke pengembaraan!
+          </span>
+        </div>
+      </div>
+
+      <div id="screen-quiz" class="screen glass-card">
+        <div class="quiz-layout">
+          
+          <div class="top-status-bar">
+            <div class="stats-indicator">Soalan: <span id="q-number" style="color:var(--primary-blue)">1/10</span></div>
+            
+            <div class="progress-wrapper">
+              <div id="q-progress" class="progress-bar"></div>
+            </div>
+
+            <div id="combo-box" class="combo-badge">COMBO x1</div>
+
+            <div class="stats-indicator" style="margin-right:15px;">Skor: <span id="current-score" style="color:var(--aurora-green)">0</span></div>
+            
+            <div class="timer-ring-container">
+              <svg class="timer-svg">
+                <circle class="timer-track" cx="35" cy="35" r="32"></circle>
+                <circle id="timer-bar" class="timer-remaining" cx="35" cy="35" r="32"></circle>
+              </svg>
+              <div id="timer-text" class="timer-text">30</div>
+            </div>
+          </div>
+
+          <div id="question-text" class="question-box">Memuatkan soalan...</div>
+
+          <div id="options-container" class="options-grid">
+            </div>
+
+          <div id="feedback-message" class="feedback-banner">Tunjukkan isyarat jari anda untuk memilih jawapan!</div>
+
+        </div>
+      </div>
+
+      <div id="screen-result" class="screen glass-card">
+        <div id="perfect-celebration" class="perfect-banner">⭐ SKOR SEMPURNA! ⭐</div>
+        <h2 style="font-size: 2.5rem; margin-bottom:10px; color:#fff;">Tamat Pengembaraan!</h2>
+        <p style="font-size: 1.2rem; margin-bottom: 20px;">Anda telah berjaya menyelesaikan ujian zaman prasejarah ini.</p>
+        
+        <div style="background: rgba(0,0,0,0.3); border:2px dashed var(--primary-blue); padding: 25px 50px; border-radius: 20px; margin-bottom: 25px;">
+          <span style="font-size: 1.1rem; color:#a0c4ff; display:block; margin-bottom: 5px;">MARKAH AKHIR ANDA:</span>
+          <span id="final-score-val" style="font-size: 4rem; font-weight:bold; color:var(--aurora-green); text-shadow:0 0 20px rgba(57,255,20,0.5)">0</span>
+          <span style="font-size: 1.5rem; display:block; color:#fff;" id="final-rating">Syabas!</span>
+        </div>
+
+        <div id="keyboard-input-section" style="width:100%; display:flex; flex-direction:column; align-items:center;">
+          <h4 style="margin-bottom:10px;">Gunakan isyarat pilihan/tangan untuk memilih huruf & simpan nama anda:</h4>
+          <div id="name-display" class="name-input-display">M_</div>
+          
+          <div id="virtual-keyboard" class="keyboard-container">
+            </div>
+          <p style="font-size:0.85rem; color:#a0c4ff; margin-top:5px;">Hala isyarat pilihan sepadan dengan nombor butang navigasi keyboard jika dwi-fungsi.</p>
+        </div>
+      </div>
+
+      <div id="screen-leaderboard" class="screen glass-card">
+        <h2 style="font-size: 2.2rem; color: gold; text-shadow:0 0 15px rgba(255,215,0,0.4); margin-bottom: 10px;">🏆 TOP 10 REKOD TERBAIK</h2>
+        <p style="font-size:1rem; color:#a0c4ff;">Tahniah kepada para pejuang zaman glasier terbilang!</p>
+        
+        <table class="leaderboard-table">
+          <thead>
+            <tr>
+              <th style="width: 15%;">No.</th>
+              <th style="width: 50%;">Nama Jaguh</th>
+              <th style="width: 15%;">Skor</th>
+              <th style="width: 20%;">Tarikh</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-rows">
+            </tbody>
+        </table>
+
+        <div style="background: rgba(255,255,255,0.06); padding: 15px 30px; border-radius: 20px; border:1px dashed var(--primary-blue); margin-top: 15px;">
+          <span style="font-weight: bold; color: #fff; font-size:1.05rem;">
+            Tunjukkan tapak tangan terbuka 👋 (5 jari) untuk bermula semula dari awal!
+          </span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       SECTION 1: DATA STRUCTURE & ENGINE CONFIGURATIONS
+       ========================================================================== */
+    
+    // Master Questions Data Set Bank (10 Questions for Primary School Standard 4 History)
+    const masterQuestions = [
+      {
+        q: "Apakah maksud Zaman Air Batu?",
+        options: [
+          "Zaman di mana bumi dilitupi ais tebal",
+          "Zaman dinosaur",
+          "Zaman gunung berapi",
+          "Zaman manusia moden"
+        ],
+        correct: "Zaman di mana bumi dilitupi ais tebal"
+      },
+      {
+        q: "Apakah nama proses pencairan ais?",
+        options: [
+          "Penyejatan",
+          "Pengglasieran",
+          "Hakisan",
+          "Pembekuan"
+        ],
+        correct: "Pengglasieran"
+      },
+      {
+        q: "Mengapakah proses pengglasieran berlaku?",
+        options: [
+          "Hujan lebat",
+          "Gempa bumi",
+          "Peningkatan suhu bumi",
+          "Angin kuat"
+        ],
+        correct: "Peningkatan suhu bumi"
+      },
+      {
+        q: "Apakah kesan pencairan ais?",
+        options: [
+          "Paras air laut meningkat",
+          "Paras air laut menurun",
+          "Gunung bertambah tinggi",
+          "Hutan menjadi sejuk"
+        ],
+        correct: "Paras air laut meningkat"
+      },
+      {
+        q: "Apa yang berlaku apabila paras air laut meningkat?",
+        options: [
+          "Daratan bertambah",
+          "Daratan berkurang",
+          "Gunung bertambah",
+          "Sungai mengering"
+        ],
+        correct: "Daratan berkurang"
+      },
+      {
+        q: "Mengapakah dataran berkurang pada Epok Holosen?",
+        options: [
+          "Dilitupi salji",
+          "Ditenggelami air",
+          "Diselaputi lava",
+          "Diliputi pasir"
+        ],
+        correct: "Ditenggelami air"
+      },
+      {
+        q: "Pada epok manakah suhu bumi paling sejuk?",
+        options: [
+          "Holosen",
+          "Pleistosen",
+          "Jurassic",
+          "Triassic"
+        ],
+        correct: "Pleistosen"
+      },
+      {
+        q: "Pada epok manakah kita berada sekarang?",
+        options: [
+          "Pleistosen",
+          "Holosen",
+          "Jurassic",
+          "Devonian"
+        ],
+        correct: "Holosen"
+      },
+      {
+        q: "Apakah ciri mamot yang membolehkannya hidup pada Zaman Air Batu?",
+        options: [
+          "Berbulu tebal",
+          "Bersayap",
+          "Berkaki panjang",
+          "Bernafas dalam air"
+        ],
+        correct: "Berbulu tebal"
+      },
+      {
+        q: "Mengapakah Smilodon pupus?",
+        options: [
+          "Diburu dinosaur",
+          "Perubahan suhu bumi",
+          "Gunung berapi",
+          "Gempa bumi"
+        ],
+        correct: "Perubahan suhu bumi"
+      }
+    ];
+
+    // State Variables Global Management Cache
+    let currentScreen = "home"; 
+    let activeQuestionsList = [];
+    let currentQIndex = 0;
+    let score = 0;
+    let comboStreak = 0;
+    let isMuted = true;
+    
+    // Timer Control Engine Handle
+    let questionTimerInterval = null;
+    let timeLeft = 30;
+    let canInteract = true;
+
+    // Gesture Stability Detection Architecture Hooks
+    let currentStableGesture = -1; 
+    let gestureStableStartTime = 0;
+    const GESTURE_LOCK_DURATION = 1000; // 1 Full uninterrupted Second stability lock
+
+    // Virtual Keyboard Active State variables
+    let typedName = "";
+    let selectedKeyIndex = 0;
+    const virtualKeys = ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","DEL","SAVE"];
+
+    // Canvas Performance Context Hooks
+    let bgCanvas, bgCtx;
+    let snowParticles = [];
+    let iceParticles = [];
+    let fpsLastTime = performance.now();
+    let frameCount = 0;
+    let currentFps = 0;
+
+    // Audio Synthetic Engine (Web Audio API fallback implementation for Zero External Assets requirement)
+    let audioCtx = null;
+
+    /* ==========================================================================
+       SECTION 2: BACKGROUND CANVAS GRAPHICS & ANIMATIONS
+       ========================================================================== */
+    
+    /**
+     * Initializes background aesthetic particle loops (Snowflakes & Floating Ice)
+     */
+    function initBackgroundGraphics() {
+      bgCanvas = document.getElementById("bg-canvas");
+      bgCtx = bgCanvas.getContext("2d");
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      // Create static snowflakes
+      for (let i = 0; i < 90; i++) {
+        snowParticles.push({
+          x: Math.random() * bgCanvas.width,
+          y: Math.random() * bgCanvas.height,
+          r: Math.random() * 3 + 1,
+          d: Math.random() * 50 + 10,
+          v: Math.random() * 1.5 + 0.5
+        });
+      }
+      
+      // Create slow moving background icebergs/crystals shape vectors
+      for(let i=0; i<6; i++) {
+        iceParticles.push({
+          x: Math.random() * bgCanvas.width,
+          y: bgCanvas.height - (Math.random() * 200 + 100),
+          w: Math.random() * 150 + 100,
+          h: Math.random() * 300 + 150,
+          speed: Math.random() * 0.2 + 0.05
+        });
+      }
+
+      // Draw custom cartoon mascots dynamically onto home display viewports
+      drawMascot("mammoth-mascot", "mammoth");
+      drawMascot("smilodon-mascot", "smilodon");
+
+      // Trigger standard master request loop frame tick
+      requestAnimationFrame(renderBackgroundLoop);
+    }
+
+    function resizeCanvas() {
+      bgCanvas.width = window.innerWidth;
+      bgCanvas.height = window.innerHeight;
+    }
+
+    /**
+     * Master Background Matrix Draw Loop Execution Context
+     */
+    function renderBackgroundLoop(timestamp) {
+      // Manage FPS Counters internally
+      frameCount++;
+      if (timestamp > fpsLastTime + 1000) {
+        currentFps = Math.round((frameCount * 1000) / (timestamp - fpsLastTime));
+        document.getElementById("fps-val").innerText = currentFps;
+        frameCount = 0;
+        fpsLastTime = timestamp;
+      }
+
+      bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+      // Draw Synthetic Aurora Borealis Sky Glow Shading Overlay
+      let auroraGrad = bgCtx.createLinearGradient(0, 0, bgCanvas.width, bgCanvas.height * 0.4);
+      auroraGrad.addColorStop(0, 'rgba(5, 20, 45, 1)');
+      auroraGrad.addColorStop(0.5, 'rgba(57, 255, 20, 0.06)'); // Subtle green emission
+      auroraGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      bgCtx.fillStyle = auroraGrad;
+      bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+      // Render & Shift Moving Ice Mountains
+      bgCtx.fillStyle = "rgba(100, 200, 255, 0.08)";
+      iceParticles.forEach(ice => {
+        ice.x -= ice.speed;
+        if(ice.x + ice.w < 0) ice.x = bgCanvas.width;
+        
+        bgCtx.beginPath();
+        bgCtx.moveTo(ice.x, bgCanvas.height);
+        bgCtx.lineTo(ice.x + ice.w/2, bgCanvas.height - ice.h);
+        bgCtx.lineTo(ice.x + ice.w, bgCanvas.height);
+        bgCtx.closePath();
+        bgCtx.fill();
+      });
+
+      // Render & Mutate Falling Soft Powder Snow Trackers
+      bgCtx.fillStyle = "rgba(255, 255, 255, 0.75)";
+      bgCtx.beginPath();
+      for (let i = 0; i < snowParticles.length; i++) {
+        let p = snowParticles[i];
+        bgCtx.moveTo(p.x, p.y);
+        bgCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2, true);
+
+        // Update vectors
+        p.y += p.v;
+        p.x += Math.sin(p.y / 30) * 0.5;
+
+        if (p.y > bgCanvas.height) {
+          snowParticles[i] = { x: Math.random() * bgCanvas.width, y: -10, r: p.r, d: p.d, v: p.v };
+        }
+      }
+      bgCtx.fill();
+
+      requestAnimationFrame(renderBackgroundLoop);
+    }
+
+    /**
+     * Renders custom dynamic canvas vectors matching required mascots
+     */
+    function drawMascot(canvasId, type) {
+      const cv = document.getElementById(canvasId);
+      if(!cv) return;
+      const ctx = cv.getContext("2d");
+      ctx.clearRect(0,0,130,130);
+      
+      if(type === "mammoth") {
+        // Draw round mammoth body
+        ctx.fillStyle = "#5c4033";
+        ctx.beginPath(); ctx.arc(65, 70, 45, 0, Math.PI*2); ctx.fill();
+        // Hair cap
+        ctx.fillStyle = "#3d2b22";
+        ctx.beginPath(); ctx.arc(65, 40, 25, 0, Math.PI*2); ctx.fill();
+        // Eyes
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(50, 55, 6, 0, Math.PI*2); ctx.arc(80, 55, 6, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "#000";
+        ctx.beginPath(); ctx.arc(50, 55, 3, 0, Math.PI*2); ctx.arc(80, 55, 3, 0, Math.PI*2); ctx.fill();
+        // Tusks (Gading)
+        ctx.strokeStyle = "#fdfefe"; ctx.lineWidth = 7; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.arc(40, 80, 15, 0, Math.PI*0.7, false); ctx.stroke();
+        ctx.beginPath(); ctx.arc(90, 80, 15, Math.PI, Math.PI*0.3, true); ctx.stroke();
+        // Trunk (Belalai)
+        ctx.strokeStyle = "#5c4033"; ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.moveTo(65, 70); ctx.quadraticCurveTo(55, 100, 70, 110); ctx.stroke();
+      } else {
+        // Smilodon (Saber-toothed Cat)
+        ctx.fillStyle = "#d4a373";
+        ctx.beginPath(); ctx.arc(65, 65, 42, 0, Math.PI*2); ctx.fill();
+        // Ears
+        ctx.beginPath(); ctx.moveTo(35, 35); ctx.lineTo(25, 10); ctx.lineTo(50, 25); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(95, 35); ctx.lineTo(105, 10); ctx.lineTo(80, 25); ctx.fill();
+        // Eyes
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(50, 55, 7, 0, Math.PI*2); ctx.arc(80, 55, 7, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "#111";
+        ctx.beginPath(); ctx.arc(50, 55, 3, 0, Math.PI*2); ctx.arc(80, 55, 3, 0, Math.PI*2); ctx.fill();
+        // Long Saber Teeth
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.moveTo(45, 75); ctx.lineTo(40, 105); ctx.lineTo(52, 75); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(85, 75); ctx.lineTo(90, 105); ctx.lineTo(78, 75); ctx.fill();
+        // Nose Snout
+        ctx.fillStyle = "#7f5539";
+        ctx.beginPath(); ctx.moveTo(60, 68); ctx.lineTo(70, 68); ctx.lineTo(65, 75); ctx.fill();
+      }
+    }
+
+    /* ==========================================================================
+       SECTION 3: SYNTHETIC PROCEDURAL AUDIO ENGINE
+       ========================================================================== */
+    
+    /**
+     * Synthesizes retro game bleeps natively via Oscillator nodes safely without any network queries
+     */
+    function playTone(freq, type, duration) {
+      if(isMuted) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let osc = audioCtx.createOscillator();
+        let gain = audioCtx.createGain();
+        
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        
+        gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+        
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch(e) { console.log("Audio failed to process: ", e); }
+    }
+
+    function playSoundEffect(style) {
+      if(style === "correct") {
+        playTone(523.25, "sine", 0.15); // C5
+        setTimeout(() => playTone(659.25, "sine", 0.15), 100); // E5
+        setTimeout(() => playTone(783.99, "sine", 0.3), 200); // G5
+      } else if(style === "wrong") {
+        playTone(220.00, "sawtooth", 0.2); // A3
+        setTimeout(() => playTone(146.83, "sawtooth", 0.35), 150); // D3
+      } else if(style === "victory") {
+        playTone(523.25, "triangle", 0.2);
+        setTimeout(() => playTone(523.25, "triangle", 0.2), 200);
+        setTimeout(() => playTone(783.99, "triangle", 0.5), 400);
+      } else if(style === "lock") {
+        playTone(440, "sine", 0.08);
+      }
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      document.getElementById("mute-btn").innerText = isMuted ? "🔊 Buka Bunyi" : "🔇 Tutup Bunyi";
+    }
+
+    /* ==========================================================================
+       SECTION 4: CORE GAME LOGIC MACHINERY
+       ========================================================================== */
+    
+    /**
+     * Directs system screen visibility mappings
+     */
+    function showScreen(screenId) {
+      currentScreen = screenId;
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(`screen-${screenId}`).classList.add('active');
+      
+      // Cleanup timers when departing game arena
+      if(screenId !== "quiz") {
+        clearInterval(questionTimerInterval);
+      }
+    }
+
+    /**
+     * Resets parameters, shuffles questions matrix and starts fresh run loop
+     */
+    function initNewGameInstance() {
+      score = 0;
+      currentQIndex = 0;
+      comboStreak = 0;
+      document.getElementById("current-score").innerText = score;
+      document.getElementById("combo-box").style.display = "none";
+      
+      // Deep Clone and Shuffle Array Elements natively
+      activeQuestionsList = masterQuestions.map(q => {
+        let optionsShuffled = [...q.options];
+        optionsShuffled.sort(() => Math.random() - 0.5);
+        return {
+          q: q.q,
+          options: optionsShuffled,
+          correct: q.correct
+        };
+      }).sort(() => Math.random() - 0.5); // Randomize entire question array pool positioning
+
+      showScreen("quiz");
+      renderQuestionIndex();
+    }
+
+    /**
+     * Binds current Question objects onto active DOM components
+     */
+    function renderQuestionIndex() {
+      if(currentQIndex >= activeQuestionsList.length) {
+        triggerEndgameSequence();
+        return;
+      }
+
+      canInteract = true;
+      timeLeft = 30;
+      document.getElementById("feedback-message").innerHTML = "<span>💡 Tunjukkan isyarat jari: 1=A, 2=B, 3=C, 4=D</span>";
+      document.getElementById("feedback-message").style.color = "#fff";
+
+      let currentData = activeQuestionsList[currentQIndex];
+      
+      // Update Progress UI Headers
+      document.getElementById("q-number").innerText = `${currentQIndex + 1} / ${activeQuestionsList.length}`;
+      document.getElementById("q-progress").style.width = `${((currentQIndex + 1) / activeQuestionsList.length) * 100}%`;
+
+      document.getElementById("question-text").innerText = currentData.q;
+
+      // Inject dynamically formatted cards structures
+      let container = document.getElementById("options-container");
+      container.innerHTML = "";
+      
+      const letterBadges = ["A", "B", "C", "D"];
+      currentData.options.forEach((opt, idx) => {
+        let card = document.createElement("div");
+        card.className = "option-card";
+        card.id = `opt-node-${idx}`;
+        card.innerHTML = `
+          <div class="option-badge">${letterBadges[idx]}</div>
+          <div>${opt}</div>
+        `;
+        container.appendChild(card);
+      });
+
+      // Execute Clock Countdown Loop
+      manageTimerClockCycle();
+    }
+
+    function manageTimerClockCycle() {
+      clearInterval(questionTimerInterval);
+      const timerBar = document.getElementById("timer-bar");
+      const timerText = document.getElementById("timer-text");
+      
+      timerText.innerText = timeLeft;
+      timerBar.style.strokeDashoffset = 0;
+
+      questionTimerInterval = setInterval(() => {
+        timeLeft--;
+        timerText.innerText = timeLeft;
+        
+        // Calculate SVG circle reduction path
+        let offset = 201 - (201 * timeLeft / 30);
+        timerBar.style.strokeDashoffset = offset;
+
+        if(timeLeft <= 0) {
+          clearInterval(questionTimerInterval);
+          evaluateAnswerSelection(-1); // Process automatic expiration timeout
+        }
+      }, 1000);
+    }
+
+    /**
+     * Checks selected options against ground truth arrays
+     */
+    function evaluateAnswerSelection(chosenIndex) {
+      canInteract = false;
+      clearInterval(questionTimerInterval);
+
+      let currentData = activeQuestionsList[currentQIndex];
+      let correctValue = currentData.correct;
+      let correctDomIndex = currentData.options.indexOf(correctValue);
+
+      // DOM target elements mapping cache
+      let correctCard = document.getElementById(`opt-node-${correctDomIndex}`);
+      let chosenCard = document.getElementById(`opt-node-${chosenIndex}`);
+
+      if(chosenIndex === -1) {
+        // Expiration Timeout Trigger logic
+        document.getElementById("feedback-message").innerText = "⏰ Masa Tamat!";
+        document.getElementById("feedback-message").style.color = "#ff9900";
+        if(correctCard) correctCard.classList.add("correct-ans");
+        comboStreak = 0;
+        document.getElementById("combo-box").style.display = "none";
+        playSoundEffect("wrong");
+      } 
+      else if(currentData.options[chosenIndex] === correctValue) {
+        // Correct Action Pathway
+        document.getElementById("feedback-message").innerText = "✅ Betul!";
+        document.getElementById("feedback-message").style.color = varColor('--aurora-green');
+        chosenCard.classList.add("correct-ans");
+        
+        // Score Logic
+        score += 10;
+        comboStreak++;
+        document.getElementById("current-score").innerText = score;
+        
+        // Combo UI handling
+        if(comboStreak > 1) {
+          let cb = document.getElementById("combo-box");
+          cb.innerText = `COMBO x${comboStreak} 🔥`;
+          cb.style.display = "block";
+        }
+        playSoundEffect("correct");
+      } 
+      else {
+        // Erroneous Pathway execution
+        document.getElementById("feedback-message").innerText = "❌ Salah!";
+        document.getElementById("feedback-message").style.color = "#ff3333";
+        if(chosenCard) chosenCard.classList.add("wrong-ans");
+        if(correctCard) correctCard.classList.add("correct-ans");
+        
+        // Shake animation effect
+        let container = document.getElementById("options-container");
+        container.classList.add("shake-animation");
+        setTimeout(() => container.classList.remove("shake-animation"), 400);
+
+        comboStreak = 0;
+        document.getElementById("combo-box").style.display = "none";
+        playSoundEffect("wrong");
+      }
+
+      // Append secondary message guiding next action steps
+      let appendMsg = document.createElement("div");
+      appendMsg.style.fontSize = "1.2rem";
+      appendMsg.style.marginTop = "5px";
+      appendMsg.style.color = "#fff";
+      appendMsg.innerHTML = "Tunjukkan isyarat bagus <strong>👍 Seterusnya</strong> untuk menyambung.";
+      document.getElementById("feedback-message").appendChild(appendMsg);
+    }
+
+    function varColor(variableName) {
+      return getComputedStyle(document.documentElement).getPropertyValue(variableName).trim();
+    }
+
+    /**
+     * Handles game completion rendering highscore requirements
+     */
+    function triggerEndgameSequence() {
+      showScreen("result");
+      document.getElementById("final-score-val").innerText = score;
+      
+      // Performance Ranking validation
+      let ratingText = "Cuba Lagi!";
+      if(score === 100) {
+        ratingText = "🏆 Genius Zaman Purba Semurni Glasier!";
+        document.getElementById("perfect-celebration").style.display = "block";
+        playSoundEffect("victory");
+      } else if (score >= 70) {
+        ratingText = "⭐ Hebat! Penjelajah Berpengetahuan!";
+      } else if (score >= 40) {
+        ratingText = "Boleh Tahan! Teruskan Usaha!";
+      } else {
+        document.getElementById("perfect-celebration").style.display = "none";
+      }
+      document.getElementById("final-rating").innerText = ratingText;
+
+      // Instantiate Onscreen naming flow controllers
+      typedName = "MAMOT";
+      selectedKeyIndex = 0;
+      renderVirtualKeyboardLayout();
+    }
+
+    /* ==========================================================================
+       SECTION 5: HIGH SCORE LOCAL STORAGE & VIRTUAL KEYBOARD ENGINE
+       ========================================================================== */
+    
+    function renderVirtualKeyboardLayout() {
+      let kbContainer = document.getElementById("virtual-keyboard");
+      kbContainer.innerHTML = "";
+      
+      virtualKeys.forEach((key, idx) => {
+        let btn = document.createElement("button");
+        btn.className = "key-btn";
+        if(idx === selectedKeyIndex) btn.classList.add("active-key");
+        btn.innerText = key;
+        // Keep fallback touch clicks for cross-compatibility access rules
+        btn.onclick = () => handleKeyboardAction(key);
+        kbContainer.appendChild(btn);
+      });
+
+      document.getElementById("name-display").innerText = typedName + "_";
+    }
+
+    function navigateKeyboardIndex(direction) {
+      if(direction === "RIGHT") {
+        selectedKeyIndex = (selectedKeyIndex + 1) % virtualKeys.length;
+      } else if (direction === "LEFT") {
+        selectedKeyIndex = (selectedKeyIndex - 1 + virtualKeys.length) % virtualKeys.length;
+      }
+      renderVirtualKeyboardLayout();
+      playSoundEffect("lock");
+    }
+
+    function commitSelectedVirtualKey() {
+      let activeKey = virtualKeys[selectedKeyIndex];
+      handleKeyboardAction(activeKey);
+    }
+
+    function handleKeyboardAction(key) {
+      if(key === "DEL") {
+        if(typedName.length > 0) typedName = typedName.slice(0, -1);
+      } else if(key === "SAVE") {
+        commitScoreToLocalStorage();
+      } else {
+        if(typedName.length < 12) typedName += key;
+      }
+      renderVirtualKeyboardLayout();
+    }
+
+    function commitScoreToLocalStorage() {
+      let finalName = typedName.trim() || "Pemain Rawak";
+      let recordObj = {
+        name: finalName,
+        score: score,
+        date: new Date().toLocaleDateString('ms-MY')
+      };
+
+      // Extract existing local records arrays safely
+      let existingScores = [];
+      try {
+        existingScores = JSON.parse(localStorage.getItem("ice_age_quiz_leaderboard")) || [];
+      } catch(e) { existingScores = []; }
+
+      existingScores.push(recordObj);
+      // Sort Descending order
+      existingScores.sort((a,b) => b.score - a.score);
+      // Keep Top 10 records slice
+      existingScores = existingScores.slice(0, 10);
+
+      localStorage.setItem("ice_age_quiz_leaderboard", JSON.stringify(existingScores));
+      renderLeaderboardView();
+    }
+
+    function renderLeaderboardView() {
+      showScreen("leaderboard");
+      let tbody = document.getElementById("leaderboard-rows");
+      tbody.innerHTML = "";
+
+      let list = [];
+      try {
+        list = JSON.parse(localStorage.getItem("ice_age_quiz_leaderboard")) || [];
+      } catch(e) { list = []; }
+
+      // Pad with mock placeholders if empty for aesthetic presentation matching
+      if(list.length === 0) {
+        list = [
+          {name: "Milo Sang Mamot", score: 100, date: "Asal"},
+          {name: "Saber Gigi Pedang", score: 80, date: "Asal"}
+        ];
+      }
+
+      list.forEach((item, idx) => {
+        let row = document.createElement("tr");
+        let rankColor = idx === 0 ? "gold" : idx === 1 ? "#c0c0c0" : idx === 2 ? "#cd7f32" : "#fff";
+        row.innerHTML = `
+          <td style="color:${rankColor}; font-weight:bold;">${idx + 1}</td>
+          <td style="font-weight:600;">${item.name}</td>
+          <td style="color:var(--primary-blue); font-weight:bold;">${item.score}</td>
+          <td style="font-size:0.85rem; color:#a0c4ff;">${item.date}</td>
+        `;
+        tbody.appendChild(row);
+      });
+    }
+
+
+    /* ==========================================================================
+       SECTION 6: MEDIAPIPE AI HANDS TRACKING & GESTURE RECOGNITION
+       ========================================================================== */
+    
+    const videoElement = document.getElementById('webcam');
+    const canvasElement = document.getElementById('output-canvas');
+    const canvasCtx = canvasElement.getContext('2d');
+    const lockOverlay = document.getElementById("lock-overlay");
+
+    /**
+     * Maps calculated fingers into distinct standard code paths defined by user requirements mapping rules
+     */
+    function resolveHandGestureMapping(raisedCount, thumbUpDetected) {
+      // ✊ Closed fist = Start Game
+      if(raisedCount === 0) return 0;
+      
+      // 👍 Thumbs up override track
+      if(thumbUpDetected && raisedCount === 1) return 6; 
+
+      // ☝️ 1 finger = Answer A
+      if(raisedCount === 1) return 1;
+      // ✌️ 2 fingers = Answer B
+      if(raisedCount === 2) return 2;
+      // 🤟 3 fingers = Answer C
+      if(raisedCount === 3) return 3;
+      // 🖐️ 4 fingers = Answer D
+      if(raisedCount === 4) return 4;
+      // 👋 Open palm (5 fingers) = Restart Game
+      if(raisedCount === 5) return 5;
+
+      return -1; // Unknown ambiguous structures
+    }
+
+    function getGestureLabel(code) {
+      switch(code) {
+        case 0: return { label: "✊ GENGGAM (Mula Permainan)", emoji: "✊" };
+        case 1: return { label: "☝️ PILIHAN A (1 Jari)", emoji: "☝️" };
+        case 2: return { label: "✌️ PILIHAN B (2 Jari)", emoji: "✌️" };
+        case 3: return { label: "🤟 PILIHAN C (3 Jari)", emoji: "🤟" };
+        case 4: return { label: "🖐️ PILIHAN D (4 Jari)", emoji: "🖐️" };
+        case 5: return { label: "👋 TAPAK TERBUKA (Restart)", emoji: "👋" };
+        case 6: return { label: "👍 BAGUS (Seterusnya)", emoji: "👍" };
+        default: return { label: "Mencari isyarat tepat...", emoji: "🤔" };
+      }
+    }
+
+    /**
+     * Processes MediaPipe raw results landmarks matching geometry calculations
+     */
+    function onHandsResultsPipeline(results) {
+      // Normalize Canvas configurations context size on demand
+      if (canvasElement.width !== videoElement.videoWidth) {
+        canvasElement.width = videoElement.videoWidth;
+        canvasElement.height = videoElement.videoHeight;
+      }
+
+      canvasCtx.save();
+      canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+      
+      // Render standard camera feedback stream into display
+      if (results.image) {
+        canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+      }
+
+      let activeCodeDetected = -1;
+      let confScore = 0;
+
+      // Handle hand detection logic
+      if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        document.getElementById("hand-status").innerText = "Tangan Diisih";
+        confScore = Math.round(results.multiHandedness[0].score * 100);
+        document.getElementById("conf-val").innerText = confScore + "%";
+
+        // Process only first single primary hand tracking target array
+        const landmarks = results.multiHandLandmarks[0];
+        
+        // Render custom high visibility vector skeleton bones onto canvas overlays
+        drawVisualSkeletonMesh(landmarks);
+
+        // Core Finger Detection Arithmetic Geometry Engine
+        // Index tips array pointers: Thumb(4), Index(8), Middle(12), Ring(16), Pinky(20)
+        let isThumbUp = false;
+        let raisedFingersCount = 0;
+
+        // Verify extended statuses by parsing Y thresholds against joint nodes
+        const indexRaised = landmarks[8].y < landmarks[6].y;
+        const middleRaised = landmarks[12].y < landmarks[10].y;
+        const ringRaised = landmarks[16].y < landmarks[14].y;
+        const pinkyRaised = landmarks[20].y < landmarks[18].y;
+
+        // Special dynamic vector calculation matching true Thumb configurations
+        // Check if hand is right or left to handle X-axis thumb tracking properly
+        const isLeftHand = results.multiHandedness[0].label === "Left";
+        let thumbRaised = false;
+        if(isLeftHand) {
+          thumbRaised = landmarks[4].x > landmarks[3].x;
+        } else {
+          thumbRaised = landmarks[4].x < landmarks[3].x;
+        }
+
+        // Count raised fingers excluding thumb for standard answer mappings
+        if (indexRaised) raisedFingersCount++;
+        if (middleRaised) raisedFingersCount++;
+        if (ringRaised) raisedFingersCount++;
+        if (pinkyRaised) raisedFingersCount++;
+        if (thumbRaised) raisedFingersCount++;
+
+        // Detect Thumbs Up gesture (Only thumb raised, higher than wrist, other fingers closed)
+        if (thumbRaised && !indexRaised && !middleRaised && !ringRaised && !pinkyRaised && landmarks[4].y < landmarks[2].y) {
+          isThumbUp = true;
+        }
+
+        activeCodeDetected = resolveHandGestureMapping(raisedFingersCount, isThumbUp);
+
+      } else {
+        document.getElementById("hand-status").innerText = "Mencari Tangan...";
+        document.getElementById("conf-val").innerText = "0%";
+      }
+
+      // Execute Gesture Lock Stability Logic
+      processGestureStabilityVerification(activeCodeDetected);
+
+      canvasCtx.restore();
+    }
+
+    /**
+     * Stabilizes noisy frame variations requiring 1 full coherent execution context tick
+     */
+    function processGestureStabilityVerification(currentDetectedCode) {
+      const now = performance.now();
+      
+      // Render real-time feedback indicator panel texts
+      const labelObj = getGestureLabel(currentDetectedCode);
+      document.getElementById("detected-emoji").innerText = labelObj.emoji;
+      document.getElementById("detected-text").innerText = labelObj.label;
+
+      if (currentDetectedCode === -1) {
+        // Break stability chain
+        currentStableGesture = -1;
+        lockOverlay.style.display = "none";
+        removeTemporaryHighlightIntent();
+        return;
+      }
+
+      if (currentDetectedCode !== currentStableGesture) {
+        // Reset tracking time array index hooks
+        currentStableGesture = currentDetectedCode;
+        gestureStableStartTime = now;
+        lockOverlay.style.display = "flex";
+        lockOverlay.innerText = "1.0s";
+      } else {
+        // Evaluate continuation delta limits
+        let elapsed = now - gestureStableStartTime;
+        let remaining = ((GESTURE_LOCK_DURATION - elapsed) / 1000).toFixed(1);
+        
+        lockOverlay.innerText = remaining + "s";
+        
+        // Highlight intention cards when in Quiz screen
+        if(currentScreen === "quiz" && canInteract) {
+          highlightOptionIntentIndex(currentStableGesture - 1);
+        }
+
+        if (elapsed >= GESTURE_LOCK_DURATION) {
+          // Trigger intent lock execution engine block
+          lockOverlay.style.display = "none";
+          executeGestureCommandAction(currentStableGesture);
+          currentStableGesture = -1; // Reset to avoid double execution loops
+        }
+      }
+    }
+
+    function highlightOptionIntentIndex(targetIdx) {
+      removeTemporaryHighlightIntent();
+      if(targetIdx >= 0 && targetIdx <= 3) {
+        let node = document.getElementById(`opt-node-${targetIdx}`);
+        if(node) node.classList.add("selected-intent");
+      }
+    }
+
+    function removeTemporaryHighlightIntent() {
+      document.querySelectorAll(".option-card").forEach(el => el.classList.remove("selected-intent"));
+    }
+
+    /**
+     * Coordinates locked actions to Screen Routing Modules
+     */
+    function executeGestureCommandAction(code) {
+      playSoundEffect("lock");
+
+      if (currentScreen === "home") {
+        if (code === 0) { // Fist ✊
+          initNewGameInstance();
+        }
+      } 
+      else if (currentScreen === "quiz") {
+        if (canInteract && code >= 1 && code <= 4) { // Options Choice 1 to 4
+          evaluateAnswerSelection(code - 1);
+        } 
+        else if (!canInteract && code === 6) { // Thumbs Up 👍
+          currentQIndex++;
+          renderQuestionIndex();
+        }
+      } 
+      else if (currentScreen === "result") {
+        // Virtual Keyboard dynamic interaction mappings
+        if (code === 1) { // 1 Finger navigation shift
+          navigateKeyboardIndex("LEFT");
+        } else if (code === 2) { // 2 Fingers navigation shift
+          navigateKeyboardIndex("RIGHT");
+        } else if (code === 3) { // 3 Fingers selection click execution
+          commitSelectedVirtualKey();
+        }
+      } 
+      else if (currentScreen === "leaderboard") {
+        if (code === 5) { // Open Palm 👋 Reset System Action Loop
+          showScreen("home");
+        }
+      }
+    }
+
+    /**
+     * Custom Canvas Mesh joint renderer bypassing external graphics requirements
+     */
+    function drawVisualSkeletonMesh(landmarks) {
+      // Draw Joint points nodes circles links
+      canvasCtx.fillStyle = '#00f0ff';
+      landmarks.forEach(pt => {
+        canvasCtx.beginPath();
+        canvasCtx.arc(pt.x * canvasElement.width, pt.y * canvasElement.height, 4, 0, Math.PI * 2);
+        canvasCtx.fill();
+      });
+
+      // Connections linkage lines configuration rules
+      canvasCtx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+      canvasCtx.lineWidth = 2;
+      
+      const connections = [
+        [0,1], [1,2], [2,3], [3,4],       // Thumb
+        [0,5], [5,6], [6,7], [7,8],       // Index
+        [9,10], [10,11], [11,12],         // Middle
+        [13,14], [14,15], [15,16],         // Ring
+        [0,17], [17,18], [18,19], [19,20], // Pinky
+        [5,9], [9,13], [13,17]             // Palm base
+      ];
+
+      connections.forEach(conn => {
+        let p1 = landmarks[conn[0]];
+        let p2 = landmarks[conn[1]];
+        canvasCtx.beginPath();
+        canvasCtx.moveTo(p1.x * canvasElement.width, p1.y * canvasElement.height);
+        canvasCtx.lineTo(p2.x * canvasElement.width, p2.y * canvasElement.height);
+        canvasCtx.stroke();
+      });
+    }
+
+    /* ==========================================================================
+       SECTION 7: MAIN SYSTEM INITIALIZATION ENTRY POINT
+       ========================================================================== */
+    window.addEventListener("DOMContentLoaded", () => {
+      // Boot particle layers
+      initBackgroundGraphics();
+
+      // Setup MediaPipe Hands pipeline tracking parameters
+      const hands = new Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+      });
+
+      hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.6,
+        minTrackingConfidence: 0.6
+      });
+
+      hands.onResults(onHandsResultsPipeline);
+
+      // Access camera hardware channels natively
+      const camera = new Camera(videoElement, {
+        onFrame: async () => {
+          await hands.send({ image: videoElement });
+        },
+        width: 640,
+        height: 480
+      });
+
+      camera.start()
+        .then(() => {
+          console.log("Webcam channel hooked cleanly.");
+          document.getElementById("hand-status").innerText = "Kamera Aktif";
+        })
+        .catch(err => {
+          console.error("Camera connection failed: ", err);
+          alert("Sila benarkan akses kamera untuk bermain menggunakan isyarat tangan AI.");
+        });
+    });
+  </script>
+</body>
+</html>
